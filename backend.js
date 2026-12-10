@@ -86,6 +86,12 @@
     BP.mode = "firebase";
     const app = firebase.initializeApp(window.FIREBASE_CONFIG);
     const auth = firebase.auth(), fs = firebase.firestore();
+    // Terug via de inloglink uit de mail: inloggen afronden (anders gebeurt er niets na het tikken op de link)
+    if (auth.isSignInWithEmailLink(location.href)) {
+      const m = LS.get("bp-mail", "") || prompt("Bevestig je e-mailadres om in te loggen");
+      if (m) { try { await auth.signInWithEmailLink(m.trim(), location.href); localStorage.removeItem("bp-mail") } catch (e) { alert("Inloggen met de link mislukt: " + (e.message || e)) } }
+      history.replaceState(null, "", location.origin + location.pathname);
+    }
     const user = await new Promise(res => { const off = auth.onAuthStateChanged(u => { off(); res(u) }) });
     if (!user) {
       await new Promise(() => {
@@ -101,7 +107,7 @@
     await fs.doc("users/" + user.uid).set({ naam: BP.name, foto: user.photoURL || "", at: Date.now() }, { merge: true });
     const G = id => fs.doc(PFX + "groups/" + id);
     BP.listGroups = async () => { const s = await fs.collection(PFX + "groups").where("members", "array-contains", BP.uid).get(); return s.docs.map(d => ({ id: d.id, ...d.data() })) };
-    BP.createGroup = async naam => { const ref = fs.collection(PFX + "groups").doc(); await ref.set({ naam, owner: BP.uid, admins: [BP.uid], members: [BP.uid], code: rid(), at: Date.now() }); await fs.doc(PFX + "codes/" + (await ref.get()).data().code).set({ gid: ref.id }); return ref.id };
+    BP.createGroup = async naam => { const ref = fs.collection(PFX + "groups").doc(), code = rid(); await ref.set({ naam, owner: BP.uid, admins: [BP.uid], members: [BP.uid], code, at: Date.now() }); await fs.doc(PFX + "codes/" + code).set({ gid: ref.id }); return ref.id };
     BP.joinByCode = async code => { const c = await fs.doc(PFX + "codes/" + code.trim().toUpperCase()).get(); if (!c.exists) throw new Error("Code niet gevonden"); const gid = c.data().gid; await fs.doc(`${PFX}groups/${gid}/requests/${BP.uid}`).set({ naam: BP.name, foto: user.photoURL || "", at: Date.now() }); return { id: gid, pending: true } };
     BP.requests = async () => { if (!BP.group || !(BP.group.admins || []).includes(BP.uid)) return []; const s = await fs.collection(`${PFX}groups/${BP.group.id}/requests`).get(); return s.docs.map(d => ({ uid: d.id, ...d.data() })) };
     BP.approve = async uid => { await G(BP.group.id).update({ members: firebase.firestore.FieldValue.arrayUnion(uid) }); await fs.doc(`${PFX}groups/${BP.group.id}/requests/${uid}`).delete() };

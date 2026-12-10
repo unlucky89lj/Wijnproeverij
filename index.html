@@ -980,7 +980,7 @@ function viewScan(){
   if(sc.error)out+=`<p class="err">${esc(sc.error)}</p>`;
   if(sc.gemFail&&sc.status!=="busy")out+=`<p class="note">${esc(sc.gemFail)}</p>`;
   if(b&&sc.status!=="busy"){
-    out+=`<div class="reveal">${sc.byGem?`<p class="note">Herkend door Gemini</p>`:""}${sc.ean?`<p class="note"><span>${sc.byEan?"Herkend aan de barcode":"Barcode gelezen"}</span> <span class="mono">${sc.ean}</span></p>`:""}${sc.byGroup&&!sc.byEan?`<p class="note ok-note">✓ De groep proefde deze wijn al</p>`:""}${scanSuggHtml(sc)}
+    out+=`<div class="reveal">${sc.byGem?`<p class="note">Herkend door Gemini</p>`:""}${sc.ean?`<p class="note"><span>${sc.byEan?"Herkend aan de barcode":"Barcode gelezen"}</span> <span class="mono">${sc.ean}</span></p>`:""}${sc.byGroup&&!sc.byEan?`<p class="note ok-note">✓ De groep proefde deze wijn al</p>`:""}${sc.byOff?`<p class="note">Gegevens van Open Food Facts</p>`:""}${scanSuggHtml(sc)}
       ${sc.editing||!b.naam?scanFields(sc,b)
       :`<div><div class="origin">${esc([b.plaats,b.land].filter(Boolean).join(", ")||"Herkomst onbekend")}</div><div class="big-name">${esc(b.naam)}</div><p class="muted">${esc([b.brouwerij,b.jaargang].filter(Boolean).join(" · "))}</p>${(b.druiven&&b.druiven.length)||catMatch(b)?.druiven?`<p class="note">${esc((b.druiven&&b.druiven.length?b.druiven:catMatch(b).druiven).join(", "))}</p>`:""}${tempFor(b.stijl||catMatch(b)?.stijl)?`<p class="note" style="margin-top:6px">Schenk op ${tempTag(b.stijl||catMatch(b)?.stijl)}</p>`:""}</div>
         ${sc.fromCat&&!sc.byGroup?`<p class="note ok-note">✓ Gegevens ingevuld uit de wijnlijst</p>`:""}<button class="linkbtn" id="edit-beer" style="align-self:flex-start">Klopt niet? Aanpassen</button>${scanAltHtml(sc)}`}
@@ -2448,7 +2448,7 @@ async function readBarcode(cv){
 /* de wijnlijst heeft geen barcodes: alleen wijnen die de groep al proefde (de barcode wordt bij de eerste proeverij onthouden) */
 function eanBeer(code){if(!code)return null;const k=Object.keys(S.beers||{}).find(k=>S.beers[k]&&S.beers[k].ean===code);return k?{...S.beers[k]}:null}
 const OFF_LAND={french:"Frankrijk",italian:"Italië",spanish:"Spanje",portuguese:"Portugal",german:"Duitsland",austrian:"Oostenrijk",hungarian:"Hongarije",greek:"Griekenland",chilean:"Chili",argentine:"Argentinië",argentinian:"Argentinië",australian:"Australië","south-african":"Zuid-Afrika","new-zealand":"Nieuw-Zeeland",american:"Verenigde Staten",californian:"Verenigde Staten",lebanese:"Libanon",uruguayan:"Uruguay"};
-function offInfo(p){const naam=String(p.product_name_nl||p.product_name||"").trim().slice(0,120),merk=String(p.brands||"").split(",")[0].trim().slice(0,120);if(!naam&&!merk)return null;
+function offInfo(p){const naam=String(p.product_name_nl||p.product_name||"").replace(/d+([.,]d+)?s?(ml|cl|l)/gi,"").replace(/s+/g," ").trim().slice(0,120),merk=String(p.brands||"").split(",")[0].trim().slice(0,120);if(!naam&&!merk)return null;
   const cats=(p.categories_tags||[]).map(c=>String(c).replace(/^[a-z]{2}:/,""));const lk=Object.keys(OFF_LAND).find(k=>cats.includes(k+"-wines"));
   return {naam,merk,land:lk?OFF_LAND[lk]:""}}
 async function offLookup(code){try{const r=await withTimeout(fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,product_name_nl,brands,categories_tags"),15000);
@@ -2471,13 +2471,22 @@ function nameMatch(naam,huis,list){const qn=nameToks(naam);if(!qn.length)return 
     if(k>bk){best=c;bk=k;tie=false}else if(k===bk&&slug(best.naam+"-"+(best.brouwerij||""))!==slug(c.naam+"-"+(c.brouwerij||"")))tie=true});
   return best&&!tie?best:null}
 /* wijnen die de groep al proefde */
+async function offSearch(txt){const T=" "+nrm(txt)+" ";const ws=[...new Set(T.trim().split(" ").filter(w=>w.length>=3&&/[a-z]/.test(w)&&!OCR_STOP.has(w)))].slice(0,8);if(!ws.length)return null;
+  for(const q of [ws.slice(0,4),ws.slice(0,2)]){try{
+    const r=await withTimeout(fetch("https://search.openfoodfacts.org/search?page_size=20&fields=product_name,product_name_nl,brands,categories&q="+encodeURIComponent(q.join(" "))),9000);
+    if(!r.ok)continue;const j=await r.json();let best=null;
+    (j.hits||[]).map(p=>({...p,categories_tags:p.categories||[],brands:[].concat(p.brands||[]).map(b=>String(b).replace(/^[a-z]{2}:/,"")).join(",")})).filter(p=>p.categories_tags.some(c=>/wines?$/.test(c))).forEach(p=>{const nm=nrm(p.product_name_nl||p.product_name||"").split(" ").filter(w=>w.length>=3&&!OCR_STOP.has(w)),br=nrm(p.brands||"").split(" ").filter(w=>w.length>=3);
+      const hn=nm.filter(w=>T.includes(" "+w+" ")).length,hb=br.filter(w=>T.includes(" "+w+" ")).length,sc=2*hn+hb;if((hn>=2||hn&&hb)&&(!best||sc>best.sc))best={sc,p}});
+    if(best)return offInfo(best.p)}catch(e){}}
+  return null}
 function groupList(){return Object.values(S.beers||{}).filter(b=>b&&b.naam)}
 function groupByName(b){if(!b||!b.naam)return null;const k=slug(b.naam+"-"+(b.brouwerij||""));if(S.beers&&S.beers[k])return {...S.beers[k]};
   const n=nrm(b.naam),L=groupList();const v=L.find(x=>nrm(x.naam)===n)||nameMatch(b.naam,b.brouwerij,L);return v?{...v}:null}
-/* tekstherkenning: een groepswijn als alle woorden van de naam (minstens 2) op het etiket staan */
-function groupInText(txt){const T=new Set(nrm(txt).split(" "));let best=null,bn=0;
-  groupList().forEach(b=>{const ws=[...new Set(nameToks(b.naam).filter(w=>w.length>=3))];if(ws.length>=2&&ws.length>bn&&ws.every(w=>T.has(w))){best=b;bn=ws.length}});
-  return best?{...best}:null}
+/* tekstherkenning: een groepswijn als alle woorden van de naam (minstens 2) op het etiket staan, of als het onthouden etiket (70% van de woorden) terugkomt */
+function groupInText(txt){const T=new Set(nrm(txt).split(" "));let best=null,bn=0,lb=null,lk=0;
+  groupList().forEach(b=>{const ws=[...new Set(nameToks(b.naam).filter(w=>w.length>=3))];if(ws.length>=2&&ws.length>bn&&ws.every(w=>T.has(w))){best=b;bn=ws.length}
+    const et=[...new Set(nrm(b.etiket||"").split(" ").filter(w=>w.length>=3&&!/^d+$/.test(w)&&!OCR_STOP.has(w)))];if(et.length>=3){const h=et.filter(w=>T.has(w)).length/et.length;if(h>=.7&&h>lk){lb=b;lk=h}}});
+  const r=best||lb;return r?{...r}:null}
 function scanEnrich(sc){const b=sc.beer;if(!b||!b.naam)return;const c=catMatch(b);
   if(!c&&!sc.byGroup&&!sc.byEan){const m=nameMatch(b.naam,b.brouwerij);if(m){sc.beer={...m,omschrijving:b.omschrijving||"",jaargang:b.jaargang||""};sc.fromCat=true;sc.sugg=null;
     sc.alt=catSuggest([b.naam,b.brouwerij].join(" "),6).filter(i=>S.catalog[i]!==m).slice(0,4);return}}
@@ -2538,7 +2547,7 @@ const GEM={async json(prompt,{images}){const key=gemKey();const data=await blobB
   throw last||new Error("Gemini reageert niet")}};
 async function onPhoto(file,noAI){
   const AI=S.sample||(!noAI&&gemKey()?GEM:null);
-  const sc=S.scan; sc.error=""; sc.beer=null; sc.editing=false; sc.sugg=null; sc.fromCat=false; sc.ocrWords=""; sc.jaargang=""; sc.q=""; sc.alt=null; sc.ean=""; sc.byEan=false; sc.byGroup=false; sc.byGem=false; if(!noAI)sc.gemFail="";
+  const sc=S.scan; sc.error=""; sc.beer=null; sc.editing=false; sc.sugg=null; sc.fromCat=false; sc.ocrWords=""; sc.jaargang=""; sc.q=""; sc.alt=null; sc.ean=""; sc.byEan=false; sc.byGroup=false; sc.byGem=false; sc.byOff=false; sc.etiket=""; if(!noAI)sc.gemFail="";
   let img; try{img=await loadImg(file)}catch(e){sc.error="Deze foto kan niet worden geopend. Probeer een JPG of PNG.";render();return}
   const big=toCanvas(img,1280); sc.preview=big.toDataURL("image/jpeg",0.8); sc.thumb=squareThumb(img,280);
   sc.status="busy";render();
@@ -2556,10 +2565,14 @@ async function onPhoto(file,noAI){
   if(!AI){let txt="";try{txt=await withTimeout(ocrText(big),60000)}catch(e){}
     sc.status="idle";sc.beer={naam:"",brouwerij:"",plaats:"",land:""};sc.editing=true;
     const yr=(txt.match(/\b(19[5-9]\d|20[0-3]\d)\b/)||[])[1]||"";sc.jaargang=yr;if(yr)sc.beer.jaargang=yr;
-    sc.ocrWords=ocrWords(txt);
+    sc.ocrWords=ocrWords(txt);sc.etiket=sc.ocrWords.replace(/ · /g," ");
     const g=txt?groupInText(txt):null;
     if(g){const n=nrm(g.naam);sc.beer={...g,jaargang:yr};sc.editing=false;sc.fromCat=true;sc.byGroup=true;sc.alt=catSuggest(txt,6).filter(i=>nrm(S.catalog[i].naam)!==n).slice(0,4);render();return}
     sc.sugg=txt?catSuggest(txt):[];
+    if(!sc.sugg.length&&txt.trim()){const p=await offSearch(txt);
+      if(p&&p.naam){const m=nameMatch(p.naam,p.merk);sc.byOff=true;
+        if(m){sc.beer={...m,omschrijving:"",jaargang:yr};sc.editing=false;sc.fromCat=true;render();return}
+        sc.beer={naam:p.naam,brouwerij:p.merk,plaats:"",land:p.land,jaargang:yr};sc.error="Gevonden bij Open Food Facts, maar niet in de wijnlijst. Controleer de gegevens en kies de stijl.";render();return}}
     if(!sc.sugg.length)sc.error=txt.trim()?"Op het etiket is geen wijn uit de wijnlijst herkend. Zoek de wijn hieronder of vul hem zelf in.":"Het etiket kon niet automatisch gelezen worden. Zoek de wijn hieronder of vul hem zelf in.";
     render();return}
   sc.status="busy"; render();
@@ -2568,7 +2581,7 @@ async function onPhoto(file,noAI){
 Geef ALLEEN JSON terug in deze vorm:
 {"isWijn":true,"naam":"","brouwerij":"","plaats":"","land":"","stijl":"","druiven":[],"jaargang":"","abv":"","prijs":0,"smaken":[],"omschrijving":"","ean":""}
 Regels:
-- naam: de naam van de wijn zoals op het etiket (zonder jaargang). brouwerij: het wijnhuis of de producent. plaats: de wijnstreek of appellation (bijv. "Pauillac", "Rioja", "Marlborough"). land in het Nederlands.
+- naam: de volledige naam van de wijn zoals op het etiket, met de cuvée of aanduiding die erbij staat (bijv. "Reserva", "Gran Reserva", "Spätlese", "Grand Cru"), zonder jaargang. Lees het etiket goed: een andere cuvée is vaak een andere wijn. brouwerij: het wijnhuis of de producent. plaats: de wijnstreek of appellation (bijv. "Pauillac", "Rioja", "Marlborough"). land in het Nederlands.
 - stijl: kies uit: ${STYLE_NAMES.join(", ")}.
 - druiven: de druivenrassen (van het etiket, of wat gebruikelijk is voor deze wijn). jaargang: het jaartal op het etiket of "".
 - abv: alcoholpercentage als getal in tekst, bijv. "13.5", of "" als onbekend. prijs: gangbare winkelprijs per fles in euro in Nederland (getal), of 0.
@@ -2602,9 +2615,9 @@ Regels:
 async function createTasting(b,thumb){
   const key=slug(b.naam+"-"+(b.brouwerij||""));
   const ref=S.db.doc("beers/"+key), snap=await ref.get();
-  const extra={druiven:Array.isArray(b.druiven)?b.druiven.slice(0,6):[],prijs:+b.prijs>0?+b.prijs:0,labels:Array.isArray(b.labels)?b.labels.slice(0,8):[],...(eanOk(b.ean)?{ean:eanOk(b.ean)}:{})};
+  const extra={druiven:Array.isArray(b.druiven)?b.druiven.slice(0,6):[],prijs:+b.prijs>0?+b.prijs:0,labels:Array.isArray(b.labels)?b.labels.slice(0,8):[],...(eanOk(b.ean)?{ean:eanOk(b.ean)}:{}),...(b.etiket?{etiket:String(b.etiket).slice(0,200)}:{})};
   if(!snap.exists){await ref.set({naam:b.naam,brouwerij:b.brouwerij||"",plaats:b.plaats||"",land:b.land||"",stijl:b.stijl||"",abv:b.abv||"",smaken:b.smaken||[],omschrijving:b.omschrijving||"",thumb:thumb||"",...extra,by:S.me,at:Date.now()})}
-  else{const up={};if(thumb&&!snap.data().thumb)up.thumb=thumb;const e=eanOk(b.ean);if(e&&!snap.data().ean)up.ean=e;if(Object.keys(up).length)await ref.update(up)}
+  else{const up={};if(thumb&&!snap.data().thumb)up.thumb=thumb;const e=eanOk(b.ean);if(e&&!snap.data().ean)up.ean=e;if(b.etiket&&!snap.data().etiket)up.etiket=String(b.etiket).slice(0,200);if(Object.keys(up).length)await ref.update(up)}
   const tid="t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const t={beerKey:key,naam:b.naam,brouwerij:b.brouwerij||"",plaats:b.plaats||"",land:b.land||"",thumb:thumb||"",by:S.me,at:Date.now()};
   if(b.jaargang)t.jaargang=String(b.jaargang).slice(0,4);
@@ -2614,7 +2627,7 @@ async function createTasting(b,thumb){
   await S.db.doc("tastings/"+tid).set(t);
   if(!S.tRaw)S.tRaw=[...S.tastings];upsertLocal(S.tRaw,{id:tid,...t});S.tRaw.sort((a,b)=>(b.at||0)-(a.at||0));
   if(!S.bRaw)S.bRaw={...S.beers};if(!S.bRaw[key])S.bRaw[key]={naam:b.naam,brouwerij:b.brouwerij,plaats:b.plaats,land:b.land,stijl:b.stijl,abv:b.abv,smaken:b.smaken||[],omschrijving:b.omschrijving,thumb,...extra};
-  else if(eanOk(b.ean)&&!S.bRaw[key].ean)S.bRaw[key]={...S.bRaw[key],ean:eanOk(b.ean)};
+  else{if(eanOk(b.ean)&&!S.bRaw[key].ean)S.bRaw[key]={...S.bRaw[key],ean:eanOk(b.ean)};if(b.etiket&&!S.bRaw[key].etiket)S.bRaw[key]={...S.bRaw[key],etiket:String(b.etiket).slice(0,200)}}
   applyBlind();
   try{S.room&&S.room.emit("nieuw",{tid})}catch(e){}
   return tid;
@@ -2635,6 +2648,7 @@ async function startTasting(){
   if(!c&&b.stijl&&!(b.smaken&&b.smaken.length))b.smaken=typicalSmaken(b.stijl);
   const btn=$("#start"); btn.disabled=true; btn.textContent="Versturen…";
   if(sc.ean)b.ean=sc.ean;
+  if(sc.etiket)b.etiket=sc.etiket;
   try{const tid=await createTasting(b,sc.thumb);
     S.scan={status:"idle",preview:null,blob:null,thumb:null,beer:null,editing:false,error:"",sugg:null,alt:null,fromCat:false,q:""};
     open(tid); toast("Vragenlijst verstuurd naar de groep");
