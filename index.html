@@ -495,6 +495,19 @@ button.h-tile{appearance:none;font:inherit;color:var(--ink);text-align:left;curs
 .mm-key i:first-child{margin-left:0}
 .k-land{background:var(--amber);border:1px solid var(--ink)}.k-town{background:var(--ink);border-radius:50%!important;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--ink)}.k-box{border:1.5px solid var(--danger)}
 .mm-nomap .mm-key{display:none}
+.mini-map .mm-sea text{font:italic 500 10px var(--f-body);fill:var(--muted);opacity:.8}
+.mini-map .mm-prov text{font:italic 600 10.5px var(--f-body);fill:var(--ink)}
+.mini-map .mm-ams text{font:700 11px var(--f-body);fill:var(--hop)}
+.mini-map .mm-ams text.halo,.mini-map .mm-prov text.halo,.mini-map .mm-scale text.halo{fill:none}
+.mini-map .mm-scale text{font:600 10px var(--f-body);fill:var(--ink)}
+.near{margin:10px 0 6px;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.near-h{font:700 11px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin-bottom:2px}
+.near-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:7px 0;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.near-row:first-of-type{border-top:0}
+.near-row small{display:block;font-size:12px;color:var(--muted)}
+.near-row:hover>span:first-child{text-decoration:underline}
+.near-km{color:var(--muted);font-size:12px;white-space:nowrap}
+.near-more{margin:4px 0 0;font-size:12px;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:calc(100% - 32px);display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .toast button{appearance:none;background:var(--amber);color:var(--surface);border:0;border-radius:999px;padding:6px 12px;font-weight:600;cursor:pointer}
 .spin{width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 0.8s linear infinite}
@@ -930,7 +943,7 @@ function beerInfo(c){
   const km=pl?kmFromAms(pl[0],pl[1]):0,regTxt=pl&&pl[2]&&pl[2]!==c.plaats?((["Nederland","België"].includes(c.land)?"provincie ":"")+pl[2]):"";
   const cap=pl?`<b>${esc(c.plaats)}</b><span class="mm-dir"></span>${regTxt?` (${esc(regTxt)})`:""}${km>15?` · ± ${km.toLocaleString(LOC())} km hemelsbreed van Amsterdam`:km?" · vlak bij Amsterdam":""}`:`<b>${esc(c.land||"")}</b>${c.plaats?` · ${esc(c.plaats)}`:""}`;
   return `${gp?`<figure class="gp-fig"><img src="${esc(gp)}" alt="Jullie foto van ${esc(c.naam)}"><figcaption class="note">Jullie eigen foto, gemaakt bij het scannen</figcaption></figure>`:""}${iso?`<figure class="mm"><div class="mini-map" data-iso="${iso}" data-land="${esc(c.land||"")}"${pl?` data-lat="${pl[0]}" data-lon="${pl[1]}" data-town="${esc(c.plaats)}"`:""} role="img" aria-label="Kaart van ${esc(c.land)}${pl?` met ${esc(c.plaats)}`:""}"></div>
-    <figcaption><span class="mm-key"><i class="k-land"></i>${esc(c.land||"")}${pl?`<i class="k-town"></i>wijngebied`:""}<i class="k-box"></i>ligging in de wereld</span><span class="mm-cap">${cap}</span></figcaption></figure>`:""}<dl class="info-grid">
+    <figcaption><span class="mm-key"><i class="k-land"></i>${esc(c.land||"")}${pl?`<i class="k-town"></i>wijngebied`:""}<i class="k-box"></i>ligging in de wereld</span><span class="mm-cap">${cap}</span></figcaption></figure>`:""}${nearHtml(c,pl)}<dl class="info-grid">
     ${row("Wijnhuis",esc(c.brouwerij||""))}${row("Herkomst",esc([c.plaats,regTxt,c.land].filter(Boolean).join(" · ")))}
     ${row("Druiven",esc(dr.join(", ")))}${row("Stijl",esc(c.stijl||""))}${row("Alcohol",c.abv?esc(String(c.abv).replace(".",","))+"%":"")}
     ${row("Schenken op",tempFor(c.stijl))}${row("Glas",gl||"")}
@@ -2013,59 +2026,128 @@ function drawMap(){
       popupTemplate:(geo,d)=>`<div class="map-pop"><b>${esc(d?d.land:geo.properties.name)}</b>${d?` · ${d.n} ${d.n===1?"wijn":"wijnen"}`:" · nog niet geproefd"}</div>`}});
   }catch(e){el.innerHTML='<p class="note">De kaart kon niet laden.</p>'}
 }
+/* kaartgegevens: Natural Earth (publiek domein), vereenvoudigd in geo.json (landen 1:50 mln, provincies 1:10 mln) */
+let GEO_P=null;
+function loadGeo(){if(GEO_P)return GEO_P;
+  GEO_P=fetch("geo.json").then(r=>r.ok?r.json():null).then(j=>{const d3=window.d3;if(!j||!d3)return null;const q=j.q;
+    const ring=fl=>{const o=[];let x=0,y=0;for(let i=0;i<fl.length;i+=2){x+=fl[i];y+=fl[i+1];o.push([x/q,y/q])}return o};
+    const geom=r=>{const ps=r.map(p=>{const rs=p.map(ring);if(d3.geo.area({type:"Polygon",coordinates:[rs[0]]})>2*Math.PI)rs.forEach(x=>x.reverse());return rs});return ps.length===1?{type:"Polygon",coordinates:ps[0]}:{type:"MultiPolygon",coordinates:ps}};
+    const G={c:[],p:{},raw:j.p||{},geom};
+    for(const id in j.c){const v=j.c[id];if(!v.r.length||id==="ATA")continue;G.c.push({type:"Feature",id,properties:{name:v.n},geometry:geom(v.r)})}
+    return G}).catch(()=>null);
+  return GEO_P}
+const geoProv=(G,iso)=>{if(!G||!G.raw[iso])return null;if(!G.p[iso])G.p[iso]=G.raw[iso].map(v=>({type:"Feature",properties:{name:v.n},geometry:G.geom(v.r)}));return G.p[iso]};
+const pipRing=(pt,r)=>{let ins=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];if(((yi>pt[1])!==(yj>pt[1]))&&(pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi))ins=!ins}return ins};
+const pipFeat=(pt,f)=>{const g=f.geometry,ps=g.type==="MultiPolygon"?g.coordinates:[g.coordinates];return ps.some(p=>pipRing(pt,p[0])&&!p.slice(1).some(h=>pipRing(pt,h)))};
+const kmBetween=(la1,lo1,la2,lo2)=>{const R=6371,r=Math.PI/180,dl=(la2-la1)*r,dn=(lo2-lo1)*r,a=Math.sin(dl/2)**2+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(Math.min(1,a)))};
+const MM_SEAS=[["Noordzee",3.6,54.3],["Noordzee",2.6,52.5],["Noordzee",3.2,55.6],["Waddenzee",5.4,53.33],["Oostzee",18.5,56.2],["Het Kanaal",-1.6,50.05],["Ierse Zee",-5.1,53.8],["Atlantische Oceaan",-17,44],["Atlantische Oceaan",-11.5,50.5],["Atlantische Oceaan",-11,39],["Atlantische Oceaan",-35,25],["Atlantische Oceaan",-68,36],["Atlantische Oceaan",-30,-20],["Atlantische Oceaan",14,-30],["Golf van Biskaje",-4.5,45.6],["Middellandse Zee",4.5,39.3],["Middellandse Zee",18,34.5],["Tyrreense Zee",12,40],["Adriatische Zee",15.6,43.3],["Ionische Zee",18.5,38],["Egeïsche Zee",25,38.8],["Zwarte Zee",34,43.4],["Kaspische Zee",50.5,42.2],["Noorse Zee",3,66],["Grote Oceaan",-121,32.3],["Grote Oceaan",-126,41],["Grote Oceaan",-128,32],["Grote Oceaan",142.5,33.5],["Grote Oceaan",-75,-30],["Grote Oceaan",-150,-15],["Grote Oceaan",165,25],["Indische Oceaan",80,-18],["Indische Oceaan",112.6,-31],["Indische Oceaan",30,-35],["Tasmanzee",155.4,-29.5],["Tasmanzee",160,-38],["Golf van Mexico",-90,25.2],["Caribische Zee",-75,15],["Japanse Zee",135,40.5],["Oost-Chinese Zee",125.5,29],["Zuid-Chinese Zee",114,14.5],["Rode Zee",38,20.5],["Perzische Golf",51.2,27],["Río de la Plata",-57,-35.4],["Zuidelijke Oceaan",130,-50]];
 function drawMiniMap(el){
   if(!el||el.dataset.drawn)return;el.dataset.drawn="1";
   const fig=el.closest(".mm"),fail=()=>{el.remove();if(fig)fig.classList.add("mm-nomap")};
-  const d3=window.d3,tj=window.topojson,DM=window.Datamap;
-  if(!d3||!tj||typeof DM!=="function"||!DM.prototype.worldTopo){fail();return}
-  try{
-    const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim(),iso=el.dataset.iso;
-    const topo=DM.prototype.worldTopo,all=tj.feature(topo,topo.objects.world).features,feat=all.find(f=>f.id===iso);
-    if(!feat){fail();return}
-    const town=el.dataset.lat?[+el.dataset.lon,+el.dataset.lat]:null;
-    /* begrenzing: alleen de grote delen van het land (geen verre eilanden/overzeese gebieden), plus de wijngebied */
-    const polys=feat.geometry.type==="MultiPolygon"?feat.geometry.coordinates.map(c=>({type:"Polygon",coordinates:c})):[feat.geometry];
-    const areas=polys.map(p=>d3.geo.area(p)),mx=Math.max(...areas);
-    let W=180,E=-180,Sth=90,N=-90;
-    polys.forEach((p,i)=>{if(areas[i]<mx*.08)return;const [[w,s2],[e,n]]=d3.geo.bounds(p);if(e<w)return;W=Math.min(W,w);E=Math.max(E,e);Sth=Math.min(Sth,s2);N=Math.max(N,n)});
-    if(W>E){[[W,Sth],[E,N]]=d3.geo.bounds(feat)}
-    if(town){W=Math.min(W,town[0]);E=Math.max(E,town[0]);Sth=Math.min(Sth,town[1]);N=Math.max(N,town[1])}
-    const cW=W,cE=E,cS=Sth,cN=N;
-    const span=Math.max(E-W,(N-Sth)*1.3,3),pad=span*.32;W-=pad;E+=pad;Sth-=pad*.75;N+=pad*.75;
-    const w=el.clientWidth||320,h=el.clientHeight||200;
-    const my=lat=>Math.log(Math.tan(Math.PI/4+Math.max(-80,Math.min(80,lat))*Math.PI/360)),yN=my(N),yS=my(Sth);
-    const sc=Math.min(w/((E-W)*Math.PI/180),h/(yN-yS));
-    const pr=d3.geo.mercator().scale(sc).center([(W+E)/2,0]).translate([w/2,h/2+sc*(yN+yS)/2]),path=d3.geo.path().projection(pr);
-    const svg=d3.select(el).append("svg").attr("width",w).attr("height",h).attr("viewBox",`0 0 ${w} ${h}`);
-    svg.append("rect").attr("width",w).attr("height",h).attr("fill",g("--sea")||g("--bg"));
-    /* buurlanden met naam, eigen land in amber */
-    svg.append("g").selectAll("path").data(all.filter(f=>f.id!==iso)).enter().append("path").attr("d",path).attr("fill",g("--sunk")).attr("stroke",g("--line")).attr("stroke-width",.8);
-    svg.append("path").datum(feat).attr("d",path).attr("fill",g("--amber")).attr("fill-opacity",.85).attr("stroke",g("--ink")).attr("stroke-width",1.4);
-    const lbl=(x,y,t,cls)=>{const gg=svg.append("g").attr("class",cls);gg.append("text").attr("x",x).attr("y",y).attr("class","halo").text(t);gg.append("text").attr("x",x).attr("y",y).text(t);return gg};
-    all.forEach(f=>{if(f.id===iso||!f.properties||!f.properties.name)return;const c=path.centroid(f),ar=path.area(f);if(!isFinite(c[0])||c[0]<16||c[0]>w-16||c[1]<12||c[1]>h-8||ar<1800)return;const nm=NL_LAND[f.id]||f.properties.name;lbl(c[0],c[1],nm,"mm-nb").selectAll("text").attr("text-anchor","middle")});
-    /* landnaam */
-    const big=polys[areas.indexOf(mx)],cc=path.centroid(big),land=el.dataset.land||"";
-    /* wijngebied */
-    if(town){const [x,y]=pr(town),gT=svg.append("g").attr("class","mm-town");
-      gT.append("circle").attr("cx",x).attr("cy",y).attr("r",11).attr("fill",g("--ink")).attr("fill-opacity",.15);
-      gT.append("circle").attr("cx",x).attr("cy",y).attr("r",5.5).attr("fill",g("--ink")).attr("stroke",g("--surface")).attr("stroke-width",2);
-      const right=x<w*.62;const t=lbl(right?x+10:x-10,y+4,el.dataset.town,"mm-tl");t.selectAll("text").attr("text-anchor",right?"start":"end");
-      if(land&&Math.hypot(cc[0]-x,cc[1]-y)>40)lbl(cc[0],cc[1]+4,land,"mm-land").selectAll("text").attr("text-anchor","middle");
-      /* ligging binnen het land */
-      const fx=(town[0]-cW)/Math.max(.01,cE-cW),fy=(town[1]-cS)/Math.max(.01,cN-cS),ns=fy>.64?"noord":fy<.36?"zuid":"",ew=fx>.64?"oost":fx<.36?"west":"";
-      const dir=ns&&ew?`het ${ns}${ew}en`:ns?`het ${ns}en`:ew?`het ${ew}en`:"het midden";
-      const dEl=fig&&fig.querySelector(".mm-dir");if(dEl&&(cE-cW)>.6)dEl.textContent=` in ${dir} van ${land}`;
-    } else if(land)lbl(cc[0],cc[1]+4,land,"mm-land").selectAll("text").attr("text-anchor","middle");
-    /* wereldje rechtsonder: waar ligt het land */
-    const iw=Math.round(Math.min(110,w*.3)),ih=Math.round(iw*.55),ix=w-iw-6,iy=h-ih-6;
-    const ip=d3.geo.equirectangular().scale(iw/(2*Math.PI)).translate([ix+iw/2,iy+ih/2+ih*.08]),ipath=d3.geo.path().projection(ip);
-    const ins=svg.append("g").attr("class","mm-inset");
-    ins.append("rect").attr("x",ix-1).attr("y",iy-1).attr("width",iw+2).attr("height",ih+2).attr("rx",4).attr("fill",g("--surface")).attr("stroke",g("--line"));
-    ins.append("g").selectAll("path").data(all.filter(f=>f.id!=="ATA")).enter().append("path").attr("d",ipath).attr("fill",f=>f.id===iso?g("--amber"):g("--sunk"));
-    const [bx1,by1]=ip([cW,cN]),[bx2,by2]=ip([cE,cS]),bw=Math.max(6,bx2-bx1),bh=Math.max(6,by2-by1);
-    ins.append("rect").attr("x",(bx1+bx2)/2-bw/2-2).attr("y",(by1+by2)/2-bh/2-2).attr("width",bw+4).attr("height",bh+4).attr("fill","none").attr("stroke",g("--danger")).attr("stroke-width",1.5);
-  }catch(e){console.warn(e);fail()}
+  if(!window.d3){fail();return}
+  loadGeo().then(G=>{try{drawMiniMapNow(el,G,fig,fail)}catch(e){console.warn(e);fail()}});
 }
+function drawMiniMapNow(el,G,fig,fail){
+  const d3=window.d3,tj=window.topojson,DM=window.Datamap;
+  const dmAll=(tj&&typeof DM==="function"&&DM.prototype.worldTopo)?tj.feature(DM.prototype.worldTopo,DM.prototype.worldTopo.objects.world).features:null;
+  const all=G?G.c:dmAll;if(!all){fail();return}
+  const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim(),iso=el.dataset.iso;
+  const feat=all.find(f=>f.id===iso);if(!feat){fail();return}
+  const town=el.dataset.lat?[+el.dataset.lon,+el.dataset.lat]:null,AMS=[4.90,52.37];
+  /* begrenzing: alleen de grote delen van het land (geen verre eilanden/overzeese gebieden) */
+  const polys=feat.geometry.type==="MultiPolygon"?feat.geometry.coordinates.map(c=>({type:"Polygon",coordinates:c})):[feat.geometry];
+  const areas=polys.map(p=>d3.geo.area(p)),mx=Math.max(...areas);
+  const mc=d3.geo.centroid(polys[areas.indexOf(mx)]);
+  let W=180,E=-180,Sth=90,N=-90;
+  polys.forEach((p,i)=>{if(areas[i]<mx*.08)return;const pc=d3.geo.centroid(p);if(d3.geo.distance(pc,mc)>.45)return;const b=d3.geo.bounds(p);if(b[1][0]<b[0][0])return;W=Math.min(W,b[0][0]);E=Math.max(E,b[1][0]);Sth=Math.min(Sth,b[0][1]);N=Math.max(N,b[1][1])});
+  if(W>E){const b=d3.geo.bounds(feat);W=b[0][0];E=b[1][0];Sth=b[0][1];N=b[1][1]}
+  if(town){W=Math.min(W,town[0]);E=Math.max(E,town[0]);Sth=Math.min(Sth,town[1]);N=Math.max(N,town[1])}
+  const cW=W,cE=E,cS=Sth,cN=N;
+  /* provincie van de brouwerij */
+  const provs=G?geoProv(G,iso):null;let tp=null;
+  if(town&&provs){tp=provs.find(f=>pipFeat(town,f))||null;if(!tp){let best=1e9,bf=null;provs.forEach(f=>{const c=d3.geo.centroid(f),d=Math.hypot(c[0]-town[0],c[1]-town[1]);if(d<best){best=d;bf=f}});if(best<1.2)tp=bf}}
+  /* grote landen: inzoomen op de streek rond de brouwerij */
+  const zoom=!!town&&((cE-cW)>18||(cN-cS)>14);
+  if(zoom){let b=tp?d3.geo.bounds(tp):null;
+    if(!b||b[1][0]<b[0][0]||b[1][0]-b[0][0]>12||b[1][1]-b[0][1]>9)b=[[town[0]-3.5,town[1]-2.6],[town[0]+3.5,town[1]+2.6]];
+    W=Math.min(b[0][0],town[0]);E=Math.max(b[1][0],town[0]);Sth=Math.min(b[0][1],town[1]);N=Math.max(b[1][1],town[1])}
+  const km=town?kmFromAms(town[1],town[0]):0,amsIn=!!town&&!zoom&&km>15&&km<650;
+  if(amsIn){W=Math.min(W,AMS[0]);E=Math.max(E,AMS[0]);Sth=Math.min(Sth,AMS[1]);N=Math.max(N,AMS[1])}
+  const span=Math.max(E-W,(N-Sth)*1.3,zoom?2:3),pad=span*(zoom?.16:amsIn?.2:.32);W-=pad;E+=pad;Sth-=pad*.75;N+=pad*.75;
+  const w=el.clientWidth||320,h=el.clientHeight||200;
+  const my=lat=>Math.log(Math.tan(Math.PI/4+Math.max(-80,Math.min(80,lat))*Math.PI/360)),yN=my(N),yS=my(Sth);
+  const sc=Math.min(w/((E-W)*Math.PI/180),h/(yN-yS));
+  const pr=d3.geo.mercator().scale(sc).center([(W+E)/2,0]).translate([w/2,h/2+sc*(yN+yS)/2]),path=d3.geo.path().projection(pr);
+  const prC=d3.geo.mercator().scale(sc).center([(W+E)/2,0]).translate([w/2,h/2+sc*(yN+yS)/2]).clipExtent([[0,0],[w,h]]),pathC=d3.geo.path().projection(prC);
+  const vb=pr.invert([0,h]),ve=pr.invert([w,0]),inView=f=>{const b=d3.geo.bounds(f);return b[1][0]>=vb[0]-1&&b[0][0]<=ve[0]+1&&b[1][1]>=vb[1]-1&&b[0][1]<=ve[1]+1};
+  const svg=d3.select(el).append("svg").attr("width",w).attr("height",h).attr("viewBox",`0 0 ${w} ${h}`);
+  svg.append("rect").attr("width",w).attr("height",h).attr("fill",g("--sea")||g("--bg"));
+  const near=all.filter(f=>f.id!==iso&&inView(f));
+  /* buurlanden, eigen land in amber */
+  svg.append("g").selectAll("path").data(near).enter().append("path").attr("d",path).attr("fill",g("--sunk")).attr("stroke",g("--line")).attr("stroke-width",.8);
+  svg.append("path").datum(feat).attr("d",path).attr("fill",g("--amber")).attr("fill-opacity",provs?.5:.85);
+  if(provs){
+    if(tp)svg.append("path").datum(tp).attr("d",path).attr("fill",g("--amber")).attr("fill-opacity",.95);
+    svg.append("g").selectAll("path").data(provs.filter(inView)).enter().append("path").attr("d",path).attr("fill","none").attr("stroke",g("--ink")).attr("stroke-opacity",.3).attr("stroke-width",.7);
+  }
+  svg.append("path").datum(feat).attr("d",path).attr("fill","none").attr("stroke",g("--ink")).attr("stroke-width",1.4);
+  const lbl=(x,y,t,cls,halo=true)=>{const gg=svg.append("g").attr("class",cls);if(halo)gg.append("text").attr("x",x).attr("y",y).attr("class","halo").text(t);gg.append("text").attr("x",x).attr("y",y).text(t);return gg};
+  const used=[];const free=(x,y,r)=>!used.some(u=>Math.abs(u[0]-x)<r*2.2&&Math.abs(u[1]-y)<r*.7);
+  /* zeeën */
+  const seaDone=new Set();MM_SEAS.forEach(([nm,lo,la])=>{if(seaDone.has(nm))return;const p=pr([lo,la]);if(!isFinite(p[0])||p[0]<40||p[0]>w-40||p[1]<12||p[1]>h-14)return;if(all.some(f=>pipFeat([lo,la],f)))return;if(!free(p[0],p[1],40))return;used.push(p);seaDone.add(nm);lbl(p[0],p[1],nm,"mm-sea",false).selectAll("text").attr("text-anchor","middle")});
+  /* buurlanden met naam */
+  near.forEach(f=>{if(!f.properties||!f.properties.name)return;const c=pathC.centroid(f),ar=pathC.area(f);if(!isFinite(c[0])||c[0]<16||c[0]>w-16||c[1]<12||c[1]>h-8||ar<1800)return;if(!free(c[0],c[1],30))return;used.push(c);const nm=NL_LAND[f.id]||f.properties.name;lbl(c[0],c[1],nm,"mm-nb").selectAll("text").attr("text-anchor","middle")});
+  const big=polys[areas.indexOf(mx)],cc=pathC.centroid(big),land=el.dataset.land||"";
+  if(town){const [x,y]=pr(town);
+    /* Amsterdam: in beeld met stippellijn, anders een pijltje naar die kant */
+    used.push([x,y]);
+    if(km>=60){const pa=pr(AMS),dx=pa[0]-x,dy=pa[1]-y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,gA=svg.append("g").attr("class","mm-ams");
+      if(pa[0]>8&&pa[0]<w-8&&pa[1]>8&&pa[1]<h-8){
+        gA.append("line").attr("x1",pa[0]).attr("y1",pa[1]).attr("x2",x).attr("y2",y).attr("stroke",g("--hop")).attr("stroke-width",1.6).attr("stroke-dasharray","4 4");
+        gA.append("circle").attr("cx",pa[0]).attr("cy",pa[1]).attr("r",4).attr("fill",g("--hop")).attr("stroke",g("--surface")).attr("stroke-width",1.5);
+        used.push(pa);const up=pa[1]<22,ta=lbl(pa[0],up?pa[1]+15:pa[1]-8,"Amsterdam","mm-ams");ta.selectAll("text").attr("text-anchor",pa[0]<50?"start":pa[0]>w-50?"end":"middle");
+        if(L>70){const mx2=(pa[0]+x)/2,my2=(pa[1]+y)/2;lbl(mx2+(uy>0?-8:8)*(Math.abs(ux)<.5?1:0)+6,my2+4,`${km.toLocaleString(LOC())} km`,"mm-ams").selectAll("text").attr("text-anchor","start")}
+      }else{const m=16;let t=Infinity;if(ux>0)t=Math.min(t,(w-m-x)/ux);if(ux<0)t=Math.min(t,(m-x)/ux);if(uy>0)t=Math.min(t,(h-m-y)/uy);if(uy<0)t=Math.min(t,(m-y)/uy);
+        if(isFinite(t)&&t>40){const ex=x+ux*t,ey=y+uy*t,a=Math.atan2(uy,ux);
+          gA.append("path").attr("d",`M${ex+Math.cos(a)*7},${ey+Math.sin(a)*7}L${ex+Math.cos(a+2.5)*7},${ey+Math.sin(a+2.5)*7}L${ex+Math.cos(a-2.5)*7},${ey+Math.sin(a-2.5)*7}Z`).attr("fill",g("--hop"));
+          const tx=ex-ux*12,ty=ey-uy*12+(uy<-.5?12:uy>.5?-6:4);used.push([tx+(ux>.35?-50:ux<-.35?50:0),ty]);lbl(tx,ty,`Amsterdam ${km.toLocaleString(LOC())} km`,"mm-ams").selectAll("text").attr("text-anchor",ux>.35?"end":ux<-.35?"start":"middle")}}}
+    /* provincienaam */
+    if(tp&&tp.properties&&tp.properties.name){const c=pathC.centroid(tp);if(isFinite(c[0])&&c[0]>30&&c[0]<w-30&&c[1]>14&&c[1]<h-10){const far=Math.hypot(c[0]-x,c[1]-y)>26,px2=far?c[0]:x,py2=far?c[1]+4:y+20;if(free(px2,py2,26)){used.push([px2,py2]);lbl(px2,py2,tp.properties.name,"mm-prov").selectAll("text").attr("text-anchor","middle")}}}
+    /* plaats van het wijnhuis */
+    const gT=svg.append("g").attr("class","mm-town");
+    gT.append("circle").attr("cx",x).attr("cy",y).attr("r",11).attr("fill",g("--ink")).attr("fill-opacity",.15);
+    gT.append("circle").attr("cx",x).attr("cy",y).attr("r",5.5).attr("fill",g("--ink")).attr("stroke",g("--surface")).attr("stroke-width",2);
+    const right=x<w*.62;lbl(right?x+10:x-10,y+4,el.dataset.town,"mm-tl").selectAll("text").attr("text-anchor",right?"start":"end");
+    if(land&&!zoom&&Math.hypot(cc[0]-x,cc[1]-y)>40)lbl(cc[0],cc[1]+4,land,"mm-land").selectAll("text").attr("text-anchor","middle");
+    /* ligging binnen het land */
+    const fx=(town[0]-cW)/Math.max(.01,cE-cW),fy=(town[1]-cS)/Math.max(.01,cN-cS),ns=fy>.64?"noord":fy<.36?"zuid":"",ew=fx>.64?"oost":fx<.36?"west":"";
+    const dir=ns&&ew?`het ${ns}${ew}en`:ns?`het ${ns}en`:ew?`het ${ew}en`:"het midden";
+    const dEl=fig&&fig.querySelector(".mm-dir");if(dEl&&(cE-cW)>.6)dEl.textContent=` in ${dir} van ${land}`;
+  } else if(land)lbl(cc[0],cc[1]+4,land,"mm-land").selectAll("text").attr("text-anchor","middle");
+  /* bij inzoomen: namen van de omliggende provincies/staten */
+  if(zoom&&provs)provs.forEach(f=>{if(f===tp||!f.properties.name||!inView(f))return;const c=pathC.centroid(f),ar=pathC.area(f);if(!isFinite(c[0])||c[0]<30||c[0]>w-30||c[1]<12||c[1]>h-10||ar<2500)return;if(!free(c[0],c[1],30))return;used.push(c);lbl(c[0],c[1],f.properties.name,"mm-nb").selectAll("text").attr("text-anchor","middle")});
+  /* schaalbalk */
+  const a1=pr.invert([w/2-50,h/2]),a2=pr.invert([w/2+50,h/2]),kpp=kmBetween(a1[1],a1[0],a2[1],a2[0])/100;
+  if(kpp>0&&isFinite(kpp)){const nice=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000],L=nice.find(v=>v/kpp>=44)||5000,px=L/kpp;
+    if(px<160){const sx=10,sy=h-10,gs=svg.append("g").attr("class","mm-scale");
+      gs.append("path").attr("d",`M${sx},${sy-4}V${sy}H${sx+px}V${sy-4}`).attr("fill","none").attr("stroke",g("--surface")).attr("stroke-width",3.5);
+      gs.append("path").attr("d",`M${sx},${sy-4}V${sy}H${sx+px}V${sy-4}`).attr("fill","none").attr("stroke",g("--ink")).attr("stroke-width",1.4);
+      lbl(sx,sy-7,`${L.toLocaleString(LOC())} km`,"mm-scale")}}
+  /* wereldje rechtsonder: waar ligt het land */
+  const iw=Math.round(Math.min(110,w*.3)),ih=Math.round(iw*.55),ix=w-iw-6,iy=h-ih-6;
+  const ip=d3.geo.equirectangular().scale(iw/(2*Math.PI)).translate([ix+iw/2,iy+ih/2+ih*.08]),ipath=d3.geo.path().projection(ip);
+  const ins=svg.append("g").attr("class","mm-inset");
+  ins.append("rect").attr("x",ix-1).attr("y",iy-1).attr("width",iw+2).attr("height",ih+2).attr("rx",4).attr("fill",g("--surface")).attr("stroke",g("--line"));
+  ins.append("g").selectAll("path").data((dmAll||all).filter(f=>f.id!=="ATA")).enter().append("path").attr("d",ipath).attr("fill",f=>f.id===iso?g("--amber"):g("--sunk"));
+  const bW=zoom?W:cW,bE=zoom?E:cE,bS=zoom?Sth:cS,bN=zoom?N:cN;
+  const [bx1,by1]=ip([bW,bN]),[bx2,by2]=ip([bE,bS]),bw=Math.max(6,bx2-bx1),bh=Math.max(6,by2-by1);
+  ins.append("rect").attr("x",(bx1+bx2)/2-bw/2-2).attr("y",(by1+by2)/2-bh/2-2).attr("width",bw+4).attr("height",bh+4).attr("fill","none").attr("stroke",g("--danger")).attr("stroke-width",1.5);
+}
+/* ook uit deze streek: items van andere makers uit de catalogus binnen 40 km */
+function nearHtml(c,pl,soort){if(!pl||!S.catalog)return "";const seen=new Set([c.naam]),res=[];
+  const own=(c.brouwerij||"").toLowerCase();for(const x of S.catalog){if(!x||seen.has(x.naam)||(own&&(x.brouwerij||"").toLowerCase()===own))continue;const p=placeOf(x);if(!p)continue;const d=kmBetween(pl[0],pl[1],p[0],p[1]);if(d<=40){seen.add(x.naam);res.push({x,d})}}
+  if(!res.length)return "";res.sort((a,b)=>a.d-b.d||a.x.naam.localeCompare(b.x.naam,"nl"));const per=new Set(),pick=[];for(const r of res){const k=(r.x.brouwerij||r.x.naam).toLowerCase();if(per.has(k))continue;per.add(k);pick.push(r);if(pick.length===5)break}
+  return `<div class="near"><div class="near-h">Ook uit deze streek</div>${pick.map(({x,d})=>`<button type="button" class="near-row" data-near-go="${esc(x.naam)}"><span>${esc(x.naam)}<small>${esc(x.brouwerij||"")}${x.plaats&&x.plaats!==c.plaats?" · "+esc(x.plaats):""}</small></span><span class="near-km">${d<2?"zelfde plaats":"± "+Math.round(d)+" km"}</span></button>`).join("")}${res.length>pick.length?`<p class="near-more">en nog ${res.length-pick.length} ${soort||"wijnen"} uit de buurt</p>`:""}</div>`}
 const NL_LAND={DOM:"Dominicaanse Rep.",HTI:"Haïti",CRI:"Costa Rica",GTM:"Guatemala",NIC:"Nicaragua",HND:"Honduras",SLV:"El Salvador",PAN:"Panama",BLZ:"Belize",SUR:"Suriname",GUY:"Guyana",ECU:"Ecuador",URY:"Uruguay",PRY:"Paraguay",PRI:"Puerto Rico",BHS:"Bahama's",TTO:"Trinidad",JAM:"Jamaica",NLD:"Nederland",BEL:"België",DEU:"Duitsland",FRA:"Frankrijk",LUX:"Luxemburg",GBR:"VK",IRL:"Ierland",DNK:"Denemarken",NOR:"Noorwegen",SWE:"Zweden",FIN:"Finland",POL:"Polen",CZE:"Tsjechië",AUT:"Oostenrijk",CHE:"Zwitserland",ITA:"Italië",ESP:"Spanje",PRT:"Portugal",SVK:"Slowakije",HUN:"Hongarije",SVN:"Slovenië",HRV:"Kroatië",SRB:"Servië",BIH:"Bosnië",ROU:"Roemenië",BGR:"Bulgarije",GRC:"Griekenland",TUR:"Turkije",UKR:"Oekraïne",BLR:"Wit-Rusland",RUS:"Rusland",LTU:"Litouwen",LVA:"Letland",EST:"Estland",ISL:"IJsland",USA:"VS",CAN:"Canada",MEX:"Mexico",CHN:"China",JPN:"Japan",KOR:"Zuid-Korea",PRK:"Noord-Korea",IND:"India",ZAF:"Zuid-Afrika",NAM:"Namibië",BWA:"Botswana",ZWE:"Zimbabwe",MOZ:"Mozambique",EGY:"Egypte",MAR:"Marokko",DZA:"Algerije",TUN:"Tunesië",LBY:"Libië",ETH:"Ethiopië",KEN:"Kenia",TZA:"Tanzania",UGA:"Oeganda",NGA:"Nigeria",AUS:"Australië",NZL:"Nieuw-Zeeland",BRA:"Brazilië",ARG:"Argentinië",CHL:"Chili",MNG:"Mongolië",KAZ:"Kazachstan",VNM:"Vietnam",THA:"Thailand",LAO:"Laos",KHM:"Cambodja",MMR:"Myanmar",IDN:"Indonesië",PHL:"Filipijnen",MYS:"Maleisië",COD:"Congo",AGO:"Angola",ZMB:"Zambia",SDN:"Soedan",SAU:"Saoedi-Arabië",IRN:"Iran",IRQ:"Irak",SYR:"Syrië",ISR:"Israël",JOR:"Jordanië",GEO:"Georgië",ARM:"Armenië",AZE:"Azerbeidzjan",MKD:"N-Macedonië",ALB:"Albanië",MNE:"Montenegro",MDA:"Moldavië",PAK:"Pakistan",AFG:"Afghanistan",NPL:"Nepal",BGD:"Bangladesh",CMR:"Kameroen",GHA:"Ghana",SEN:"Senegal",MDG:"Madagaskar",MWI:"Malawi",ZMB:"Zambia",RWA:"Rwanda",ERI:"Eritrea",SOM:"Somalië",TWN:"Taiwan",LKA:"Sri Lanka",CUB:"Cuba",PER:"Peru",COL:"Colombia",VEN:"Venezuela",BOL:"Bolivia"};
 const kmFromAms=(lat,lon)=>{const R=6371,r=Math.PI/180,dl=(lat-52.37)*r,dn=(lon-4.90)*r,a=Math.sin(dl/2)**2+Math.cos(52.37*r)*Math.cos(lat*r)*Math.sin(dn/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(a)))};
 document.addEventListener("toggle",e=>{const gd=e.target;if(gd&&gd.classList&&gd.classList.contains("grp")){if(!S.grpOpen)S.grpOpen={};S.grpOpen[gd.dataset.grp]=gd.open}},true);
@@ -2289,6 +2371,7 @@ function bind(){
   document.querySelectorAll("[data-badge-uid]").forEach(b=>b.onclick=()=>{S.badgeUid=b.dataset.badgeUid;render()});
   if($("#worldmap"))drawMap();
   document.querySelectorAll("[data-region]").forEach(b=>b.onclick=()=>{S.region=b.dataset.region;render();window.scrollTo(0,0)});
+  document.querySelectorAll("[data-near-go]").forEach(b=>b.onclick=()=>{S.tab="list";S.listMode="alle";S.cq=b.dataset.nearGo;S.cLand="";S.cStijl="";S.cGroup="";S.cNew=false;S.cLimit=40;render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-land-go]").forEach(b=>b.onclick=()=>{S.tab="list";S.listMode="alle";S.cLand=b.dataset.landGo;S.cStijl="";S.cGroup="";S.cq="";S.cNew=false;S.cLimit=40;render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-avond-open]").forEach(b=>b.onclick=()=>{S.tab="res";S.avond=b.dataset.avondOpen;render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-cal-add]").forEach(a=>a.addEventListener("click",()=>setTimeout(()=>{markCalAdded();render()},300)));

@@ -30,3 +30,5 @@ De app zet de volgende proefavond in het document `meta/agenda`; een geplande ta
 `python3 tools/update_agenda.py <meta-agenda.json>` en pusht het bijgewerkte bestand.
 
 Gemaakt en bijgehouden met Claude.
+
+Kaartgegevens: [Natural Earth](https://www.naturalearthdata.com/) (publiek domein), vereenvoudigd in `geo.json`.
