@@ -2448,7 +2448,7 @@ async function readBarcode(cv){
 /* de wijnlijst heeft geen barcodes: alleen wijnen die de groep al proefde (de barcode wordt bij de eerste proeverij onthouden) */
 function eanBeer(code){if(!code)return null;const k=Object.keys(S.beers||{}).find(k=>S.beers[k]&&S.beers[k].ean===code);return k?{...S.beers[k]}:null}
 const OFF_LAND={french:"Frankrijk",italian:"Italië",spanish:"Spanje",portuguese:"Portugal",german:"Duitsland",austrian:"Oostenrijk",hungarian:"Hongarije",greek:"Griekenland",chilean:"Chili",argentine:"Argentinië",argentinian:"Argentinië",australian:"Australië","south-african":"Zuid-Afrika","new-zealand":"Nieuw-Zeeland",american:"Verenigde Staten",californian:"Verenigde Staten",lebanese:"Libanon",uruguayan:"Uruguay"};
-function offInfo(p){const naam=String(p.product_name_nl||p.product_name||"").replace(/d+([.,]d+)?s?(ml|cl|l)/gi,"").replace(/s+/g," ").trim().slice(0,120),merk=String(p.brands||"").split(",")[0].trim().slice(0,120);if(!naam&&!merk)return null;
+function offInfo(p){const naam=String(p.product_name_nl||p.product_name||"").replace(/\b\d+([.,]\d+)?\s?(ml|cl|l)\b/gi,"").replace(/\s+/g," ").trim().slice(0,120),merk=String(p.brands||"").replace(/&#0?39;/g,"'").split(",")[0].trim().slice(0,120);if(!naam&&!merk)return null;
   const cats=(p.categories_tags||[]).map(c=>String(c).replace(/^[a-z]{2}:/,""));const lk=Object.keys(OFF_LAND).find(k=>cats.includes(k+"-wines"));
   return {naam,merk,land:lk?OFF_LAND[lk]:""}}
 async function offLookup(code){try{const r=await withTimeout(fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,product_name_nl,brands,categories_tags"),15000);
