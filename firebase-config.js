@@ -4,7 +4,7 @@
    Zet dit terug op null om weer in voorbeeldmodus te draaien (alles op je eigen apparaat). */
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyAsT3Qcrkv382JMop-s2GgG9TnQH8NWWNk",
-  authDomain: "bierproeverij1.firebaseapp.com",
+  authDomain: "unlucky89lj.github.io", // inloghulp staat in de repo unlucky89lj.github.io (__/auth/), zodat inloggen via dit domein loopt
   projectId: "bierproeverij1",
   storageBucket: "bierproeverij1.firebasestorage.app",
   messagingSenderId: "225656030573",
