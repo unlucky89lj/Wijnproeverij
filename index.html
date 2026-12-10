@@ -379,6 +379,34 @@ span.inline{display:inline}
 .region-chips .chip .mono{color:var(--muted);font-size:11px;margin-left:2px}
 .region-chips .chip[aria-pressed="true"] .mono{color:inherit;opacity:.8}
 .map-panel{padding:10px}
+.map-prog{display:grid;gap:6px;font-size:14px}
+.map-prog b{color:var(--amber);font-weight:700}
+.map-bar{height:8px;border-radius:4px;background:var(--sunk);overflow:hidden}
+.map-bar i{display:block;height:100%;background:var(--amber);border-radius:4px}
+.map-wrap{display:grid;gap:10px}
+@media (min-width:1100px){.map-wrap{grid-template-columns:minmax(0,1fr) 220px}}
+.map-box{position:relative;min-width:0}
+.map-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
+.map-zoom button{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 17px var(--f-body);cursor:pointer;line-height:1}
+.map-sel{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px;align-self:start}
+.map-sel-h{font:700 16px var(--f-body);margin-bottom:2px}
+.map-sel-r{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.map-sel-r:first-of-type{margin-top:6px}
+.map-sel-r b{color:var(--amber)}
+.map-sel .chip{margin-top:6px}
+.map-hint{margin:0;color:var(--muted)}
+.map-small{font-size:12px;margin:6px 0 0}
+.wm .wm-c{cursor:pointer}
+.wm-ov{pointer-events:none}
+.wm-ov text{font:600 10px var(--f-body);fill:var(--muted);paint-order:stroke;stroke:var(--sea);stroke-width:3px;stroke-linejoin:round}
+.wm-ov .wm-sea{font-style:italic;font-weight:500;opacity:.85}
+.wm-ov .wm-nm{fill:var(--ink);opacity:.7;stroke:var(--sunk)}
+.wm-dot{fill:var(--ink);fill-opacity:.85;stroke:var(--surface);stroke-width:1}
+.wm-badge circle{fill:var(--surface);stroke:var(--amber);stroke-width:1.5}
+.wm-badge text{font:700 11px var(--f-body);fill:var(--ink);stroke:none}
+.map-panel .lg.lo{background:var(--amber);opacity:.5}
+.lg.cat{background:repeating-linear-gradient(45deg,var(--line) 0 2px,var(--sunk) 2px 5px)}
+.lg.dot{border-radius:50%;background:var(--ink);width:10px;height:10px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);padding:4px 6px 0}
 .lg{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid var(--line)}
 .lg.lo{background:var(--amber-soft)}.lg.mid{background:#9E4357}.lg.hi{background:var(--amber)}.lg.none{background:var(--sunk)}
@@ -1980,33 +2008,128 @@ function badgesHtml(){
     <div class="badges">${bs.sort((a,b)=>(b.lvl-a.lvl)||((b.next?b.cur/b.next:1)-(a.next?a.cur/a.next:1))).map(cell).join("")}</div></div>`;
 }
 /* ---------- wereldkaart ---------- */
-function mapData(){const c={};const seen=new Set();S.tastings.forEach(t=>{if(seen.has(t.beerKey))return;seen.add(t.beerKey);const land=t.land||beerOf(t).land;if(!land)return;(c[land]=c[land]||{land,n:0,beers:[]});c[land].n++;c[land].beers.push(t.naam)});return Object.values(c).sort((a,b)=>b.n-a.n)}
+function mapData(){const c={};const seen=new Set();S.tastings.forEach(t=>{if(seen.has(t.beerKey))return;seen.add(t.beerKey);const land=t.land||beerOf(t).land;if(!land)return;(c[land]=c[land]||{land,n:0,beers:[],keys:[]});c[land].n++;c[land].beers.push(t.naam);c[land].keys.push(t.beerKey)});return Object.values(c).sort((a,b)=>b.n-a.n)}
 const REG={DOM:"na",PRI:"na",TTO:"na",BRB:"na",BHS:"na",HTI:"na",CRI:"na",GTM:"na",NIC:"na",HND:"na",SLV:"na",PAN:"na",BLZ:"na",VEN:"sa",SUR:"sa",ECU:"sa",BOL:"sa",URY:"sa",PRY:"sa",GUY:"sa",NLD:"eu",BEL:"eu",DEU:"eu",CZE:"eu",IRL:"eu",GBR:"eu",DNK:"eu",NOR:"eu",SWE:"eu",FIN:"eu",ISL:"eu",ITA:"eu",FRA:"eu",ESP:"eu",PRT:"eu",GRC:"eu",POL:"eu",AUT:"eu",CHE:"eu",LUX:"eu",HUN:"eu",SVK:"eu",SVN:"eu",HRV:"eu",SRB:"eu",ROU:"eu",BGR:"eu",UKR:"eu",RUS:"eu",EST:"eu",LVA:"eu",LTU:"eu",CYP:"eu",MNE:"eu",BIH:"eu",MKD:"eu",ALB:"eu",MLT:"eu",BLR:"eu",MDA:"eu",TUR:"as",
   USA:"na",CAN:"na",MEX:"na",JAM:"na",CUB:"na",ARG:"sa",BRA:"sa",CHL:"sa",PER:"sa",COL:"sa",
   JPN:"as",CHN:"as",THA:"as",IND:"as",VNM:"as",KOR:"as",PHL:"as",IDN:"as",LKA:"as",ISR:"as",LBN:"as",TWN:"as",LAO:"as",KHM:"as",MMR:"as",MYS:"as",NPL:"as",MNG:"as",GEO:"as",ARM:"as",KAZ:"as",JOR:"as",PAK:"as",BGD:"as",PRK:"as",
   ZAF:"af",KEN:"af",NGA:"af",ETH:"af",NAM:"af",TZA:"af",UGA:"af",GHA:"af",EGY:"af",MAR:"af",TUN:"af",MOZ:"af",ZMB:"af",ZWE:"af",BWA:"af",MUS:"af",CMR:"af",COD:"af",RWA:"af",SEN:"af",MDG:"af",AGO:"af",ERI:"af",LSO:"af",MWI:"af",SWZ:"af",DZA:"af",CPV:"af",GMB:"af",BEN:"af",SYC:"af",CIV:"af",BFA:"af",AUS:"oc",NZL:"oc"};
 /* regio's als kader [west, zuid, oost, noord] in graden */
-const REGIONS=[["wereld","Wereld",null],["eu","Europa",[-25,34,45,71]],["na","Noord-Amerika",[-170,7,-50,72]],["sa","Zuid-Amerika",[-82,-56,-34,13]],["as","Azië",[25,-11,150,56]],["af","Afrika",[-18,-36,52,38]],["oc","Oceanië",[110,-48,180,-5]]];
+const REGIONS=[["wereld","Wereld",null],["eu","Europa",[-25,34,45,71]],["bnl","Benelux",[2.4,49.35,7.3,53.65]],["na","Noord-Amerika",[-170,7,-50,72]],["sa","Zuid-Amerika",[-82,-56,-34,13]],["as","Azië",[25,-11,150,56]],["af","Afrika",[-18,-36,52,38]],["oc","Oceanië",[110,-48,180,-5]]];
 const regionOf=land=>REG[isoOf(land)]||"";
+const BNL=new Set(["NLD","BEL","LUX"]),inRegion=(land,r)=>r==="wereld"||(r==="bnl"?BNL.has(isoOf(land)):regionOf(land)===r);
 function viewMapTab(){
   const md=mapData(), r=S.region||"wereld", reg=REGIONS.find(x=>x[0]===r)||REGIONS[0];
-  const inR=x=>r==="wereld"||regionOf(x.land)===r;
+  const inR=x=>inRegion(x.land,r);
   const tasted=md.filter(inR), tastedSet=new Set(md.map(x=>x.land));
-  const catC={};S.catalog.forEach(c=>{if(c.land&&!tastedSet.has(c.land)&&(r==="wereld"||regionOf(c.land)===r))catC[c.land]=(catC[c.land]||0)+1});
+  const catC={};S.catalog.forEach(c=>{if(c.land&&!tastedSet.has(c.land)&&inRegion(c.land,r))catC[c.land]=(catC[c.land]||0)+1});
   const todo=Object.entries(catC).sort((a,b)=>b[1]-a[1]);
-  const counts=REGIONS.slice(1).map(([k,l])=>({k,l,n:md.filter(x=>regionOf(x.land)===k).length,b:md.filter(x=>regionOf(x.land)===k).reduce((s,x)=>s+x.n,0)}));
-  return `<div><h2>Wereldkaart</h2><p class="muted">Waar komen de wijnen vandaan die jullie geproefd hebben? Kies een regio om in te zoomen.</p></div>
+  const allL=new Set([...tastedSet,...S.catalog.map(c=>c.land).filter(Boolean)]),pct=allL.size?Math.round(md.length/allL.size*100):0;
+  const counts=REGIONS.slice(1).map(([k,l])=>{const xs=md.filter(x=>inRegion(x.land,k));return {k,l,n:xs.length,b:xs.reduce((s,x)=>s+x.n,0)}});
+  return `<div><h2>Wereldkaart</h2><p class="muted">Waar komen de wijnen vandaan die jullie geproefd hebben? Kies een regio, zoom in of tik op een land.</p></div>
+  <div class="map-prog"><div><b>${md.length}</b> van ${allL.size} landen uit de catalogus geproefd</div><div class="map-bar"><i style="width:${pct}%"></i></div></div>
   <div class="chips region-chips">${REGIONS.map(([k,l])=>{const c=counts.find(x=>x.k===k);return `<button type="button" class="chip" data-region="${k}" aria-pressed="${r===k}">${l} <span class="mono">${c?c.n:md.length}</span></button>`}).join("")}</div>
   <div class="panel map-panel">${md.length?"":`<p class="note">Nog geen landen geproefd. De kaart kleurt in zodra jullie wijn proeven.</p>`}
-    <div id="worldmap" class="worldmap${r==="wereld"?" world":""}" role="img" aria-label="Kaart van ${esc(reg[1])} met geproefde landen: ${esc(tasted.map(x=>x.land).join(", ")||"nog geen")}"></div>
-    <div class="legend"><span><i class="lg lo"></i>1 wijn</span><span><i class="lg mid"></i>2 of meer</span><span><i class="lg hi"></i>veel</span><span><i class="lg none"></i>nog niet</span></div></div>
+    <div class="map-wrap"><div class="map-box"><div id="worldmap" class="worldmap${r==="wereld"?" world":""}" role="group" aria-label="Kaart van ${esc(reg[1])} met geproefde landen: ${esc(tasted.map(x=>x.land).join(", ")||"nog geen")}"></div>
+      <div class="map-zoom"><button type="button" data-mz="1" aria-label="Inzoomen">+</button><button type="button" data-mz="-1" aria-label="Uitzoomen">−</button></div></div>
+    <div id="map-sel" class="map-sel" aria-live="polite">${mapSelHtml(S.mapSel)}</div></div>
+    <div class="legend"><span><i class="lg lo"></i>1 wijn</span><span><i class="lg mid"></i>2–4</span><span><i class="lg hi"></i>5 of meer</span><span><i class="lg cat"></i>in de catalogus, nog niet geproefd</span><span><i class="lg dot"></i>wijngebied</span></div></div>
   ${r==="wereld"?`<div class="panel"><h3>Per regio</h3><div class="reg-grid">${counts.map(c=>`<button type="button" class="reg-card" data-region="${c.k}"><b>${c.l}</b><span class="mono">${c.n} ${c.n===1?"land":"landen"}</span><small>${c.b} ${c.b===1?"wijn":"wijnen"}</small></button>`).join("")}</div></div>`:""}
   <div class="panel"><h3>Geproefd${r==="wereld"?"":" in "+esc(reg[1])}</h3>
     ${tasted.length?`<div class="map-list">${tasted.map(x=>`<div><b>${esc(x.land)}</b><span class="mono">${x.n}</span><small>${esc(x.beers.slice(0,3).join(", "))}${x.beers.length>3?"…":""}</small></div>`).join("")}</div>`:`<p class="muted">Nog niets geproefd${r==="wereld"?"":" uit deze regio"}.</p>`}</div>
   ${todo.length?`<div class="panel"><h3>Nog te ontdekken${r==="wereld"?"":" in "+esc(reg[1])}</h3><p class="note">Landen uit de catalogus waar jullie nog niets van geproefd hebben.</p>
     <div class="chips">${todo.slice(0,20).map(([l,n])=>`<button type="button" class="chip" data-land-go="${esc(l)}">${esc(l)} <span class="mono">${n}</span></button>`).join("")}</div></div>`:""}`;
 }
+/* land uit de app bij een ISO-code (namen zoals in de catalogus) */
+function landByIso(){const m={};S.catalog.forEach(c=>{if(c.land){const i=isoOf(c.land);if(i&&!m[i])m[i]=c.land}});S.tastings.forEach(t=>{const l=t.land||beerOf(t).land,i=l&&isoOf(l);if(i)m[i]=l});return m}
+/* paneel naast de kaart: wat is er uit het gekozen land geproefd */
+function mapSelHtml(iso){
+  if(!iso)return `<p class="map-hint">Tik op een land: dan zie je welke wijnen jullie daarvan geproefd hebben en wat er nog in de catalogus staat.</p>`;
+  const L=landByIso(),land=L[iso]||(S.mapNames&&S.mapNames[iso])||NL_LAND[iso]||iso;
+  const d=mapData().find(x=>isoOf(x.land)===iso);
+  const rows=d?d.keys.map((k,i)=>({naam:d.beers[i],s:avgScoreBeer(k)})).sort((a,b)=>(b.s?b.s.avg:-1)-(a.s?a.s.avg:-1)):[];
+  const sc=rows.filter(x=>x.s),avg=sc.length?sc.reduce((s,x)=>s+x.s.avg,0)/sc.length:null;
+  const tn=new Set(rows.map(x=>x.naam)),cat=S.catalog.filter(c=>c.land&&isoOf(c.land)===iso&&!tn.has(c.naam)).length;
+  return `<div class="map-sel-h">${esc(land)}</div><div class="map-small muted">${d?`${d.n} ${d.n===1?"wijn":"wijnen"} geproefd${avg!=null?" · gemiddeld "+fmt(avg):""}`:"Nog niets geproefd"}</div>
+  ${rows.slice(0,6).map(x=>`<div class="map-sel-r"><span>${esc(x.naam)}</span><b class="mono">${x.s?fmt(x.s.avg):"–"}</b></div>`).join("")}${rows.length>6?`<div class="map-sel-r muted"><span>en nog ${rows.length-6}</span></div>`:""}
+  ${cat?`<p class="map-small muted">Nog ${cat} ${cat===1?"wijn":"wijnen"} uit ${esc(land)} in de catalogus</p><button type="button" class="chip" data-land-go="${esc(L[iso]||land)}">Bekijk ${cat===1?"wijn":"wijnen"} →</button>`:""}`;
+}
 function drawMap(){
+  const el=$("#worldmap");if(!el)return;
+  if(!window.d3){drawMapOld();return}
+  loadGeo().then(G=>{if(!el.isConnected)return;if(!G){drawMapOld();return}try{drawMapNow(el,G)}catch(e){console.warn(e);drawMapOld()}});
+}
+function drawMapNow(el,G){
+  const d3=window.d3,cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim();
+  const md=mapData(),cnt={},catSet=new Set(),L=landByIso();
+  md.forEach(x=>{const i=isoOf(x.land);if(i)cnt[i]=(cnt[i]||0)+x.n});
+  S.catalog.forEach(c=>{const i=c.land&&isoOf(c.land);if(i&&!cnt[i])catSet.add(i)});
+  S.mapNames={};G.c.forEach(f=>S.mapNames[f.id]=f.properties.name);
+  el.innerHTML="";const w=el.clientWidth||600,h=el.clientHeight||340,rk=S.region||"wereld";
+  const reg=(REGIONS.find(x=>x[0]===rk)||REGIONS[0])[2];
+  const my=lat=>Math.log(Math.tan(Math.PI/4+Math.max(-80,Math.min(80,lat))*Math.PI/360));
+  let pr;
+  if(reg){const [W,Sth,E,N]=reg,yN=my(N),yS=my(Sth),sc=Math.min(w*.96/((E-W)*Math.PI/180),h*.94/(yN-yS));pr=d3.geo.mercator().scale(sc).center([(W+E)/2,0]).translate([w/2,h/2+sc*(yN+yS)/2])}
+  else{const sc=Math.min(w/(2*Math.PI),h/(142*Math.PI/180));pr=d3.geo.equirectangular().scale(sc).translate([w/2,h/2+14*Math.PI/180*sc])}
+  const path=d3.geo.path().projection(pr);
+  const svg=d3.select(el).append("svg").attr("width",w).attr("height",h).attr("viewBox",`0 0 ${w} ${h}`).attr("class","wm");
+  const pat=svg.append("defs").append("pattern").attr("id","wm-hatch").attr("width",6).attr("height",6).attr("patternUnits","userSpaceOnUse").attr("patternTransform","rotate(45)");
+  pat.append("rect").attr("width",6).attr("height",6).attr("fill",g("--sunk"));pat.append("rect").attr("width",1.5).attr("height",6).attr("fill",g("--line")).attr("opacity",.7);
+  svg.append("rect").attr("width",w).attr("height",h).attr("fill",g("--sea")||g("--bg"));
+  const root=svg.append("g");
+  const nameOf=f=>L[f.id]||f.properties.name;
+  const fill=f=>{const n=cnt[f.id];return n?(n>=5?g("--amber"):n>=2?"#9E4357":g("--amber")):catSet.has(f.id)?"url(#wm-hatch)":g("--sunk")};
+  let moved=false;
+  const cps=root.append("g").selectAll("path").data(G.c).enter().append("path").attr("d",path).attr("class","wm-c").attr("fill",fill).attr("fill-opacity",f=>cnt[f.id]===1?.5:1).attr("stroke",g("--surface")).attr("stroke-width",.6).attr("vector-effect","non-scaling-stroke");
+  cps.append("title").text(f=>{const n=cnt[f.id];return nameOf(f)+(n?` · ${n} ${n===1?"wijn":"wijnen"}`:catSet.has(f.id)?" · nog niet geproefd":"")});
+  const selP=root.append("path").attr("fill","none").attr("stroke",g("--ink")).attr("stroke-width",2).attr("vector-effect","non-scaling-stroke").style("pointer-events","none");
+  const showSel=()=>{const f=S.mapSel&&G.c.find(x=>x.id===S.mapSel);selP.attr("d",f?path(f):null)};showSel();
+  const wireSel=()=>{const box=$("#map-sel");if(!box)return;box.innerHTML=mapSelHtml(S.mapSel);box.querySelectorAll("[data-land-go]").forEach(b=>b.onclick=()=>{S.tab="list";S.listMode="alle";S.cLand=b.dataset.landGo;S.cStijl="";S.cGroup="";S.cq="";S.cNew=false;S.cLimit=40;render();window.scrollTo(0,0)})};
+  cps.on("click",f=>{if(moved)return;S.mapSel=S.mapSel===f.id?null:f.id;showSel();wireSel()});
+  /* grootste deel van elk land: plek voor getal of naam */
+  const mainOf=f=>{const ps=f.geometry.type==="MultiPolygon"?f.geometry.coordinates.map(c=>({type:"Polygon",coordinates:c})):[f.geometry];let best=ps[0],ba=-1;ps.forEach(p=>{const a=d3.geo.area(p);if(a>ba){ba=a;best=p}});return best};
+  const info=G.c.map(f=>{const m=mainOf(f);return {f,c:d3.geo.centroid(m),a:path.area(m)}});
+  const badges=info.filter(x=>cnt[x.f.id]).sort((a,b)=>cnt[b.f.id]-cnt[a.f.id]||b.a-a.a);
+  const names=info.filter(x=>!cnt[x.f.id]&&x.a>40).sort((a,b)=>b.a-a.a);
+  /* stippen: plaatsen van de geproefde wijnen */
+  const spots={},seen=new Set();S.tastings.forEach(t=>{if(seen.has(t.beerKey))return;seen.add(t.beerKey);const b=beerOf(t),p=placeOf({plaats:t.plaats||b.plaats,land:t.land||b.land});if(!p)return;const key=p[0].toFixed(2)+","+p[1].toFixed(2);(spots[key]=spots[key]||{lat:p[0],lon:p[1],n:0}).n++});
+  const spotL=Object.values(spots).map(s=>({...s,xy:pr([s.lon,s.lat])})).sort((a,b)=>b.n-a.n);
+  /* zeeën alleen bij een regio, en alleen op een plek waar geen land ligt */
+  const onLand=pt=>G.c.some(f=>{const b=f._b||(f._b=d3.geo.bounds(f));return pt[0]>=b[0][0]&&pt[0]<=b[1][0]&&pt[1]>=b[0][1]&&pt[1]<=b[1][1]&&pipFeat(pt,f)});
+  const seas=reg?MM_SEAS.filter(([n,lo,la])=>lo>=reg[0]-2&&lo<=reg[2]+2&&la>=reg[1]-2&&la<=reg[3]+2&&!onLand([lo,la])).map(([n,lo,la])=>({n,xy:pr([lo,la])})):[];
+  const ov=svg.append("g").attr("class","wm-ov");
+  const zk=rk+"|"+w+"x"+h;let k=1,tx=0,ty=0;if(S.mapZ&&S.mapZ.key===zk)({k,tx,ty}=S.mapZ);
+  const node=svg.node();
+  const txt=(x,y,s,cls)=>ov.append("text").attr("x",x).attr("y",y).attr("text-anchor","middle").attr("class",cls).text(s);
+  const draw=()=>{
+    root.attr("transform",`translate(${tx},${ty})scale(${k})`);node.style.touchAction=k>1.01?"none":"pan-y";S.mapZ={key:zk,k,tx,ty};
+    ov.selectAll("*").remove();const used=[],P=xy=>[xy[0]*k+tx,xy[1]*k+ty],inV=(p,m)=>p[0]>m&&p[0]<w-m&&p[1]>m&&p[1]<h-m;
+    const free=(p,rx,ry)=>!used.some(u=>Math.abs(u[0]-p[0])<(rx+u[2])&&Math.abs(u[1]-p[1])<(ry+u[3]));
+    const bp=badges.map(x=>({x,p:P(pr(x.c))})).filter(b=>inV(b.p,8));
+    bp.forEach(b=>{if(!free(b.p,11,11))return;used.push([b.p[0],b.p[1],11,11]);b.show=true});
+    const sd=new Set();seas.forEach(s=>{if(sd.has(s.n))return;const p=P(s.xy),rx=s.n.length*2.9;if(!inV(p,rx)||!free(p,rx,7))return;if([-1,-.5,0,.5,1].some(t=>[-6,2].some(dy=>onLand(pr.invert([(p[0]+t*rx-tx)/k,(p[1]+dy-ty)/k])))))return;sd.add(s.n);used.push([p[0],p[1],rx,7]);txt(p[0],p[1]+3,s.n,"wm-sea")});
+    names.forEach(x=>{if(x.a*k*k<2600)return;const p=P(pr(x.c)),s=nameOf(x.f),rx=s.length*2.9;if(!inV(p,rx)||!free(p,rx,7))return;used.push([p[0],p[1],rx,7]);txt(p[0],p[1]+3,s,"wm-nm")});
+    const dr=Math.min(1.5,1+(k-1)*.12);
+    spotL.forEach(s=>{const p=P(s.xy);if(!inV(p,0))return;ov.append("circle").attr("cx",p[0]).attr("cy",p[1]).attr("r",Math.min(9,2.2+Math.sqrt(s.n)*1.4)*dr).attr("class","wm-dot")});
+    bp.forEach(b=>{if(!b.show)return;const gB=ov.append("g").attr("class","wm-badge");gB.append("circle").attr("cx",b.p[0]).attr("cy",b.p[1]).attr("r",cnt[b.x.f.id]>9?10:9);gB.append("text").attr("x",b.p[0]).attr("y",b.p[1]+4).attr("text-anchor","middle").text(cnt[b.x.f.id])});
+  };
+  let raf=0;const upd=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
+  const clamp=()=>{k=Math.max(1,Math.min(16,k));tx=Math.min(0,Math.max(w-w*k,tx));ty=Math.min(0,Math.max(h-h*k,ty))};
+  const zoomAt=(f,cx,cy)=>{const k0=k;k=Math.max(1,Math.min(16,k*f));tx=cx-(cx-tx)*k/k0;ty=cy-(cy-ty)*k/k0;clamp();upd()};
+  /* zoomen: knijpen of slepen (bij ingezoomd), ctrl + scrollen, dubbelklikken of de knoppen */
+  const pts=new Map();let start=null;const loc=e=>{const b=node.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]};
+  node.addEventListener("pointerdown",e=>{pts.set(e.pointerId,loc(e));moved=false;if(pts.size>1||k>1.01){try{node.setPointerCapture(e.pointerId)}catch(_){}}start={k,tx,ty,pts:new Map(pts)}});
+  node.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId)||!start)return;pts.set(e.pointerId,loc(e));const a=[...pts.values()],s=[...start.pts.values()];
+    if(a.length>=2&&s.length>=2){const d0=Math.hypot(s[0][0]-s[1][0],s[0][1]-s[1][1])||1,d1=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),m0=[(s[0][0]+s[1][0])/2,(s[0][1]+s[1][1])/2],m1=[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2];
+      k=Math.max(1,Math.min(16,start.k*d1/d0));tx=m1[0]-(m0[0]-start.tx)*k/start.k;ty=m1[1]-(m0[1]-start.ty)*k/start.k;clamp();moved=true;upd();e.preventDefault()}
+    else if(a.length===1&&start.k>1.01){const s0=start.pts.get(e.pointerId);if(!s0)return;const dx=a[0][0]-s0[0],dy=a[0][1]-s0[1];if(Math.abs(dx)+Math.abs(dy)>4)moved=true;tx=start.tx+dx;ty=start.ty+dy;clamp();upd();e.preventDefault()}});
+  const up=e=>{pts.delete(e.pointerId);start={k,tx,ty,pts:new Map(pts)}};
+  node.addEventListener("pointerup",up);node.addEventListener("pointercancel",up);
+  node.addEventListener("wheel",e=>{if(!e.ctrlKey)return;e.preventDefault();const p=loc(e);zoomAt(Math.exp(-e.deltaY*.01),p[0],p[1])},{passive:false});
+  node.addEventListener("dblclick",e=>{e.preventDefault();const p=loc(e);zoomAt(e.shiftKey?1/2:2,p[0],p[1])});
+  const box=el.parentNode;box.querySelectorAll("[data-mz]").forEach(b=>b.onclick=()=>zoomAt(+b.dataset.mz>0?1.8:1/1.8,w/2,h/2));
+  clamp();draw();wireSel();
+}
+function drawMapOld(){
   const el=$("#worldmap");if(!el)return;
   if(typeof window.Datamap!=="function"){el.innerHTML='<p class="note">De kaart kon niet laden. De lijst hieronder toont de landen.</p>';el.style.aspectRatio="auto";return}
   const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim();
@@ -2094,7 +2217,7 @@ function drawMiniMapNow(el,G,fig,fail){
   const lbl=(x,y,t,cls,halo=true)=>{const gg=svg.append("g").attr("class",cls);if(halo)gg.append("text").attr("x",x).attr("y",y).attr("class","halo").text(t);gg.append("text").attr("x",x).attr("y",y).text(t);return gg};
   const used=[];const free=(x,y,r)=>!used.some(u=>Math.abs(u[0]-x)<r*2.2&&Math.abs(u[1]-y)<r*.7);
   /* zeeën */
-  const seaDone=new Set();MM_SEAS.forEach(([nm,lo,la])=>{if(seaDone.has(nm))return;const p=pr([lo,la]);if(!isFinite(p[0])||p[0]<40||p[0]>w-40||p[1]<12||p[1]>h-14)return;if(all.some(f=>pipFeat([lo,la],f)))return;if(!free(p[0],p[1],40))return;used.push(p);seaDone.add(nm);lbl(p[0],p[1],nm,"mm-sea",false).selectAll("text").attr("text-anchor","middle")});
+  const seaDone=new Set();MM_SEAS.forEach(([nm,lo,la])=>{if(seaDone.has(nm))return;const p=pr([lo,la]);if(!isFinite(p[0])||p[0]<40||p[0]>w-40||p[1]<12||p[1]>h-14)return;const hw=nm.length*2.8,land1=pt=>all.some(f=>{const b=f._b||(f._b=d3.geo.bounds(f));return pt[0]>=b[0][0]&&pt[0]<=b[1][0]&&pt[1]>=b[0][1]&&pt[1]<=b[1][1]&&pipFeat(pt,f)});if([-1,-.5,0,.5,1].some(t=>[-7,1].some(dy=>land1(pr.invert([p[0]+t*hw,p[1]+dy])))))return;if(!free(p[0],p[1],40))return;used.push(p);seaDone.add(nm);lbl(p[0],p[1],nm,"mm-sea",false).selectAll("text").attr("text-anchor","middle")});
   /* buurlanden met naam */
   near.forEach(f=>{if(!f.properties||!f.properties.name)return;const c=pathC.centroid(f),ar=pathC.area(f);if(!isFinite(c[0])||c[0]<16||c[0]>w-16||c[1]<12||c[1]>h-8||ar<1800)return;if(!free(c[0],c[1],30))return;used.push(c);const nm=NL_LAND[f.id]||f.properties.name;lbl(c[0],c[1],nm,"mm-nb").selectAll("text").attr("text-anchor","middle")});
   const big=polys[areas.indexOf(mx)],cc=pathC.centroid(big),land=el.dataset.land||"";
@@ -2106,7 +2229,7 @@ function drawMiniMapNow(el,G,fig,fail){
         gA.append("line").attr("x1",pa[0]).attr("y1",pa[1]).attr("x2",x).attr("y2",y).attr("stroke",g("--hop")).attr("stroke-width",1.6).attr("stroke-dasharray","4 4");
         gA.append("circle").attr("cx",pa[0]).attr("cy",pa[1]).attr("r",4).attr("fill",g("--hop")).attr("stroke",g("--surface")).attr("stroke-width",1.5);
         used.push(pa);const up=pa[1]<22,ta=lbl(pa[0],up?pa[1]+15:pa[1]-8,"Amsterdam","mm-ams");ta.selectAll("text").attr("text-anchor",pa[0]<50?"start":pa[0]>w-50?"end":"middle");
-        if(L>70){const mx2=(pa[0]+x)/2,my2=(pa[1]+y)/2;lbl(mx2+(uy>0?-8:8)*(Math.abs(ux)<.5?1:0)+6,my2+4,`${km.toLocaleString(LOC())} km`,"mm-ams").selectAll("text").attr("text-anchor","start")}
+        if(L>70){const mx2=(pa[0]+x)/2,my2=(pa[1]+y)/2;used.push([mx2+20,my2]);lbl(mx2+(uy>0?-8:8)*(Math.abs(ux)<.5?1:0)+6,my2+4,`${km.toLocaleString(LOC())} km`,"mm-ams").selectAll("text").attr("text-anchor","start")}
       }else{const m=16;let t=Infinity;if(ux>0)t=Math.min(t,(w-m-x)/ux);if(ux<0)t=Math.min(t,(m-x)/ux);if(uy>0)t=Math.min(t,(h-m-y)/uy);if(uy<0)t=Math.min(t,(m-y)/uy);
         if(isFinite(t)&&t>40){const ex=x+ux*t,ey=y+uy*t,a=Math.atan2(uy,ux);
           gA.append("path").attr("d",`M${ex+Math.cos(a)*7},${ey+Math.sin(a)*7}L${ex+Math.cos(a+2.5)*7},${ey+Math.sin(a+2.5)*7}L${ex+Math.cos(a-2.5)*7},${ey+Math.sin(a-2.5)*7}Z`).attr("fill",g("--hop"));
@@ -2118,7 +2241,7 @@ function drawMiniMapNow(el,G,fig,fail){
     gT.append("circle").attr("cx",x).attr("cy",y).attr("r",11).attr("fill",g("--ink")).attr("fill-opacity",.15);
     gT.append("circle").attr("cx",x).attr("cy",y).attr("r",5.5).attr("fill",g("--ink")).attr("stroke",g("--surface")).attr("stroke-width",2);
     const right=x<w*.62;lbl(right?x+10:x-10,y+4,el.dataset.town,"mm-tl").selectAll("text").attr("text-anchor",right?"start":"end");
-    if(land&&!zoom&&Math.hypot(cc[0]-x,cc[1]-y)>40)lbl(cc[0],cc[1]+4,land,"mm-land").selectAll("text").attr("text-anchor","middle");
+    if(land&&!zoom){const r0=Math.max(30,land.length*4.6),spot=[[cc[0],cc[1]+4],[cc[0],cc[1]+26],[cc[0],cc[1]-16],[cc[0]+r0,cc[1]+4],[cc[0]-r0,cc[1]+4]].find(q=>Math.hypot(q[0]-x,q[1]-y)>40&&q[0]>r0&&q[0]<w-r0&&free(q[0],q[1],r0));if(spot){used.push(spot);lbl(spot[0],spot[1],land,"mm-land").selectAll("text").attr("text-anchor","middle")}}
     /* ligging binnen het land */
     const fx=(town[0]-cW)/Math.max(.01,cE-cW),fy=(town[1]-cS)/Math.max(.01,cN-cS),ns=fy>.64?"noord":fy<.36?"zuid":"",ew=fx>.64?"oost":fx<.36?"west":"";
     const dir=ns&&ew?`het ${ns}${ew}en`:ns?`het ${ns}en`:ew?`het ${ew}en`:"het midden";

@@ -1,5 +1,5 @@
 /* Eenvoudige service worker: altijd eerst het netwerk (zodat updates direct zichtbaar zijn), bij geen verbinding de laatst bewaarde versie. */
-const C = "wijnproeverij-v28";
+const C = "wijnproeverij-v29";
 self.addEventListener("install", e => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
