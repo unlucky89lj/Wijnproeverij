@@ -86,6 +86,7 @@
     BP.mode = "firebase";
     const app = firebase.initializeApp(window.FIREBASE_CONFIG);
     const auth = firebase.auth(), fs = firebase.firestore();
+    auth.getRedirectResult().catch(() => { }); // zet het Google-inlogvenster vooraf klaar, zodat de pop-up direct bij de klik opent (anders blokkeert de browser hem)
     // Terug via de inloglink uit de mail: inloggen afronden (anders gebeurt er niets na het tikken op de link)
     if (auth.isSignInWithEmailLink(location.href)) {
       const m = LS.get("bp-mail", "") || prompt("Bevestig je e-mailadres om in te loggen");
